@@ -10,6 +10,7 @@ const config: HardhatUserConfig = {
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "cancun" },
   },
   networks: {
+    hardhat: {},
     sepolia: { url: SEPOLIA_RPC_URL, accounts: PRIVATE_KEY ? [PRIVATE_KEY] : [] },
   },
   etherscan: { apiKey: ETHERSCAN_API_KEY },
