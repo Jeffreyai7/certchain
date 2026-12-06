@@ -98,6 +98,59 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         emit IssuerRemoved(account);
     }
 
+// ───────────────────────── Views ─────────────────────────
+
+    /// @notice One-call verification for the public verify page.
+    /// @dev Returns Status.NotFound (and an empty struct) instead of reverting for unknown IDs.
+    function verify(uint256 tokenId)
+        external
+        view
+        returns (Status status, Certificate memory cert, string memory issuerName)
+    {
+        cert = _certs[tokenId];
+        status = _status(cert);
+        issuerName = _issuers[cert.issuer].name;
+    }
+
+    function statusOf(uint256 tokenId) external view returns (Status) {
+        return _status(_certs[tokenId]);
+    }
+
+    function getCertificate(uint256 tokenId) external view returns (Certificate memory) {
+        return _getExisting(tokenId);
+    }
+
+    function certificatesOf(address recipient) external view returns (uint256[] memory) {
+        return _byRecipient[recipient];
+    }
+
+    function certificatesIssuedBy(address issuer) external view returns (uint256[] memory) {
+        return _byIssuer[issuer];
+    }
+
+    function issuerInfo(address account)
+        external
+        view
+        returns (string memory name, string memory website, bool active)
+    {
+        Issuer storage i = _issuers[account];
+        return (i.name, i.website, hasRole(ISSUER_ROLE, account));
+    }
+
+    function totalIssued() external view returns (uint256) {
+        return _nextId - 1;
+    }
+
+    /// @inheritdoc IERC5192
+    function locked(uint256 tokenId) external view returns (bool) {
+        _requireOwned(tokenId);
+        return true;
+    }
+
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        _requireOwned(tokenId);
+        return _certs[tokenId].metadataURI;
+    }
 
  // ───────────────────────── Soulbound enforcement ─────────────────────────
 
@@ -129,7 +182,53 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         return interfaceId == type(IERC5192).interfaceId || super.supportsInterface(interfaceId);
     }
 
+// ───────────────────────── Issuing ─────────────────────────
 
+    /// @notice Issue one certificate.
+    /// @param expiresAt Unix timestamp, or 0 for a certificate that never expires.
+    function issue(
+        address recipient,
+        string calldata recipientName,
+        string calldata title,
+        string calldata metadataURI,
+        uint64 expiresAt
+    ) external onlyRole(ISSUER_ROLE) returns (uint256 tokenId) {
+        tokenId = _issue(recipient, recipientName, title, metadataURI, expiresAt);
+    }
+
+    /// @notice Issue up to MAX_BATCH certificates in one transaction (e.g. a whole cohort).
+    /// @return firstId The ID of the first certificate; the rest follow sequentially.
+    function batchIssue(
+        address[] calldata recipients,
+        string[] calldata recipientNames,
+        string[] calldata titles,
+        string[] calldata metadataURIs,
+        uint64 expiresAt
+    ) external onlyRole(ISSUER_ROLE) returns (uint256 firstId) {
+        uint256 n = recipients.length;
+        if (n == 0 || n > MAX_BATCH) revert BatchTooLarge();
+        if (recipientNames.length != n || titles.length != n || metadataURIs.length != n) {
+            revert LengthMismatch();
+        }
+        firstId = _nextId;
+        for (uint256 i = 0; i < n; ++i) {
+            _issue(recipients[i], recipientNames[i], titles[i], metadataURIs[i], expiresAt);
+        }
+    }
+
+    /// @notice Revoke a certificate. Only its original issuer or an admin can do this.
+    /// @dev The record is kept (not burned) so verifiers can see it was revoked and why.
+    function revoke(uint256 tokenId, string calldata reason) external {
+        Certificate storage c = _getExisting(tokenId);
+        bool isOriginalIssuer = c.issuer == msg.sender && hasRole(ISSUER_ROLE, msg.sender);
+        if (!isOriginalIssuer && !hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) {
+            revert NotAuthorizedToRevoke();
+        }
+        if (c.revoked) revert AlreadyRevoked();
+        c.revoked = true;
+        c.revokeReason = reason;
+        emit CertificateRevoked(tokenId, msg.sender, reason);
+    }
 
 //  Internals
 
