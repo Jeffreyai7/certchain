@@ -69,10 +69,16 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
     error AlreadyRevoked();
  
 
-//  Storage 
+ // ───────────────────────── Storage ─────────────────────────
+    uint256 private _nextId = 1;
     mapping(uint256 => Certificate) private _certs;
+    mapping(address => Issuer) private _issuers;
+    mapping(address => uint256[]) private _byRecipient;
+    mapping(address => uint256[]) private _byIssuer;
 
+    
     constructor(address admin) ERC721("CertChain Certificate", "CERT") {
+      if (admin == address(0)) revert InvalidAddress();
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }
 
