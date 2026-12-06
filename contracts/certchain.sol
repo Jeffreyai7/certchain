@@ -76,13 +76,36 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }
 
+
+       // ───────────────────────── Admin: issuers ─────────────────────────
+
+    /// @notice Approve an institution to issue certificates.
+    function addIssuer(address account, string calldata name, string calldata website)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+    {
+        if (account == address(0)) revert InvalidAddress();
+        if (bytes(name).length == 0) revert EmptyField();
+        _issuers[account] = Issuer(name, website);
+        _grantRole(ISSUER_ROLE, account);
+        emit IssuerAdded(account, name);
+    }
+
+    /// @notice Stop an institution from issuing new certificates.
+    /// @dev Certificates it already issued stay valid unless revoked individually.
+    function removeIssuer(address account) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _revokeRole(ISSUER_ROLE, account);
+        emit IssuerRemoved(account);
+    }
+
+
  // ───────────────────────── Soulbound enforcement ─────────────────────────
 
     /// @dev Allow minting only. Every transfer (and burn) reverts.
     function _update(address to, uint256 tokenId, address auth)
         internal
         override
-        returns (address)
+        returns (address)                                                                       
     {
         address from = _ownerOf(tokenId);
         if (from != address(0)) revert Soulbound();
