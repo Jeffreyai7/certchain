@@ -32,7 +32,7 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         string name;
         string website;
     }
-    
+
    struct Certificate {
         address recipient;
         address issuer;
@@ -75,6 +75,37 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
     constructor(address admin) ERC721("CertChain Certificate", "CERT") {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }
+
+ // ───────────────────────── Soulbound enforcement ─────────────────────────
+
+    /// @dev Allow minting only. Every transfer (and burn) reverts.
+    function _update(address to, uint256 tokenId, address auth)
+        internal
+        override
+        returns (address)
+    {
+        address from = _ownerOf(tokenId);
+        if (from != address(0)) revert Soulbound();
+        return super._update(to, tokenId, auth);
+    }
+
+    function approve(address, uint256) public pure override {
+        revert Soulbound();
+    }
+
+    function setApprovalForAll(address, bool) public pure override {
+        revert Soulbound();
+    }
+
+    function supportsInterface(bytes4 interfaceId)
+        public
+        view
+        override(ERC721, AccessControl)
+        returns (bool)
+    {
+        return interfaceId == type(IERC5192).interfaceId || super.supportsInterface(interfaceId);
+    }
+
 
 
 //  Internals
