@@ -45,6 +45,18 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
     event CertificateRevoked(uint256 indexed tokenId, address indexed revokedBy, string reason);
 
 
+    // ───────────────────────── Errors ─────────────────────────
+    error Soulbound();
+    error InvalidAddress();
+    error EmptyField();
+    error InvalidExpiry();
+    error BatchTooLarge();
+    error LengthMismatch();
+    error NonexistentCertificate(uint256 tokenId);
+    error NotAuthorizedToRevoke();
+    error AlreadyRevoked();
+ 
+ 
 //  Storage 
     mapping(uint256 => Certificate) private _certs;
 
