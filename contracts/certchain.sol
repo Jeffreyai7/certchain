@@ -33,10 +33,59 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         string revokeReason;
     }
 
+// ───────────────────────── Events ─────────────────────────
+    event IssuerAdded(address indexed issuer, string name);
+    event IssuerRemoved(address indexed issuer);
+    event CertificateIssued(
+        uint256 indexed tokenId,
+        address indexed issuer,
+        address indexed recipient,
+        string title
+    );
+    event CertificateRevoked(uint256 indexed tokenId, address indexed revokedBy, string reason);
+
+
+//  Storage 
     mapping(uint256 => Certificate) private _certs;
 
     constructor(address admin) ERC721("CertChain Certificate", "CERT") {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
+    }
+
+
+//  Internals
+
+    function _issue(
+        address recipient,
+        string calldata recipientName,
+        string calldata title,
+        string calldata metadataURI,
+        uint64 expiresAt
+    ) internal returns (uint256 tokenId) {
+        if (recipient == address(0)) revert InvalidAddress();
+        if (bytes(recipientName).length == 0 || bytes(title).length == 0) revert EmptyField();
+        if (expiresAt != 0 && expiresAt <= block.timestamp) revert InvalidExpiry();
+
+        tokenId = _nextId++;
+        _certs[tokenId] = Certificate({
+            recipient: recipient,
+            issuer: msg.sender,
+            recipientName: recipientName,
+            title: title,
+            metadataURI: metadataURI,
+            issuedAt: uint64(block.timestamp),
+            expiresAt: expiresAt,
+            revoked: false,
+            revokeReason: ""
+        });
+        _byRecipient[recipient].push(tokenId);
+        _byIssuer[msg.sender].push(tokenId);
+
+        // _mint (not _safeMint) so multisigs and contract wallets can receive certificates
+        // and no external call happens during issuance.
+        _mint(recipient, tokenId);
+        emit Locked(tokenId);
+        emit CertificateIssued(tokenId, msg.sender, recipient, title);
     }
 
    
