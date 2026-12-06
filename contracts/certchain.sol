@@ -20,7 +20,19 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
     uint256 public constant MAX_BATCH = 100;
 
+    // ───────────────────────── Types ─────────────────────────
+    enum Status {
+        NotFound,
+        Valid,
+        Revoked,
+        Expired
+    }
 
+    struct Issuer {
+        string name;
+        string website;
+    }
+    
    struct Certificate {
         address recipient;
         address issuer;
@@ -56,7 +68,7 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
     error NotAuthorizedToRevoke();
     error AlreadyRevoked();
  
- 
+
 //  Storage 
     mapping(uint256 => Certificate) private _certs;
 
