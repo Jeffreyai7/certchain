@@ -271,5 +271,17 @@ contract CertChain is ERC721, AccessControl, IERC5192 {
         emit CertificateIssued(tokenId, msg.sender, recipient, title);
     }
 
-   
+    /// @dev Returns a storage pointer to an existing certificate, or reverts.
+    function _getExisting(uint256 tokenId) internal view returns (Certificate storage c) {
+        c = _certs[tokenId];
+        if (c.recipient == address(0)) revert NonexistentCertificate(tokenId);
+    }
+
+    /// @dev Status priority: NotFound > Revoked > Expired > Valid.
+    function _status(Certificate memory c) internal view returns (Status) {
+        if (c.recipient == address(0)) return Status.NotFound;
+        if (c.revoked) return Status.Revoked;
+        if (c.expiresAt != 0 && c.expiresAt <= block.timestamp) return Status.Expired;
+        return Status.Valid;
+    }
 }
