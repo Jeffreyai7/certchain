@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   CHAIN_ID,
   CONTRACT_ADDRESS,
   IS_DEPLOYED,
   connectWallet,
   explorerAddress,
+  getWallets,
   readableError,
   shorten,
+  subscribeWallets,
   type Wallet,
+  type WalletOption,
 } from "./lib/chain";
+import WalletPicker from "./components/WalletPicker";
 import { SEAL } from "./lib/guilloche";
 import VerifyPage from "./components/VerifyPage";
 import MyCertificates from "./components/MyCertificates";
@@ -42,10 +46,16 @@ export default function App() {
     setRoles({ admin, issuer: active ? { name, website } : null });
   }, []);
 
-  async function connect() {
+  const wallets = useSyncExternalStore(subscribeWallets, getWallets);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
+  const connectRef = useRef<HTMLDivElement>(null);
+
+  async function connectWith(option: WalletOption) {
+    setPickerOpen(false);
     setError("");
     try {
-      const w = await connectWallet();
+      const w = await connectWallet(option);
       setWallet(w);
       await loadRoles(w);
     } catch (err) {
@@ -53,22 +63,30 @@ export default function App() {
     }
   }
 
-  // Start over when the user switches account or network in their wallet.
+  // One wallet installed: connect straight away. Several: let the user choose.
+  function connect() {
+    setError("");
+    if (wallets.length === 0) setError("No wallet found. Install MetaMask or Rabby to continue.");
+    else if (wallets.length === 1) void connectWith(wallets[0]);
+    else setPickerOpen(true);
+  }
+
+  // Start over when the user switches account or network in the wallet they connected with.
+  const provider = wallet?.provider;
   useEffect(() => {
-    const ethereum = window.ethereum;
-    if (!ethereum) return;
+    if (!provider) return;
     const reset = () => {
       setWallet(null);
       setRoles(NO_ROLES);
       setTab("verify");
     };
-    ethereum.on?.("accountsChanged", reset);
-    ethereum.on?.("chainChanged", reset);
+    provider.on?.("accountsChanged", reset);
+    provider.on?.("chainChanged", reset);
     return () => {
-      ethereum.removeListener?.("accountsChanged", reset);
-      ethereum.removeListener?.("chainChanged", reset);
+      provider.removeListener?.("accountsChanged", reset);
+      provider.removeListener?.("chainChanged", reset);
     };
-  }, []);
+  }, [provider]);
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "verify", label: "Check a certificate" },
@@ -108,9 +126,18 @@ export default function App() {
             <span className="account__addr">{shorten(wallet.address)}</span>
           </div>
         ) : (
-          <button className="btn btn--outline" onClick={connect}>
-            Connect wallet
-          </button>
+          <div className="connect" ref={connectRef}>
+            <button
+              className="btn btn--outline"
+              aria-expanded={wallets.length > 1 ? pickerOpen : undefined}
+              onClick={pickerOpen ? closePicker : connect}
+            >
+              Connect wallet
+            </button>
+            {pickerOpen && (
+              <WalletPicker wallets={wallets} onPick={connectWith} onClose={closePicker} anchorRef={connectRef} />
+            )}
+          </div>
         )}
       </header>
       {!IS_DEPLOYED && (

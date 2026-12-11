@@ -80,6 +80,21 @@ h1, h2, h3 { margin: 0; }
 .account { display: flex; align-items: center; gap: 0.6rem; font-size: var(--t-sm); }
 .account__role { font-weight: 600; }
 .account__addr { color: var(--ink-soft); font-variant-numeric: tabular-nums; padding: 0.3rem 0.7rem; border: 1px solid var(--rule); border-radius: 999px; }
+.connect { position: relative; }
+.wallet-picker {
+  position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 10; min-width: 15rem; padding: 0.5rem;
+  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 18px 40px -22px rgba(23, 32, 51, 0.35);
+}
+.wallet-picker__title { margin: 0; padding: 0.4rem 0.6rem 0.5rem; font-size: var(--t-xs); font-weight: 600; color: var(--ink-faint); }
+.wallet-picker__list { list-style: none; margin: 0; padding: 0; }
+.wallet-picker__option {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.6rem; border: 0; border-radius: 6px;
+  background: none; cursor: pointer; font: inherit; font-size: var(--t-sm); font-weight: 500; color: var(--ink); text-align: left;
+}
+.wallet-picker__option:hover { background: var(--green-wash); }
+.wallet-picker__icon { width: 24px; height: 24px; flex: none; border-radius: 6px; background: var(--rule); }
+img.wallet-picker__icon { background: none; }
 .banner { max-width: 72rem; margin: 1rem auto 0; padding: 0.8rem 1.5rem; color: var(--red); }
 
 /* ───────── Buttons & fields ───────── */

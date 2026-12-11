@@ -93,11 +93,13 @@ export interface Wallet {
   signer: JsonRpcSigner;
   address: string;
   contract: CertChainContract;
+  /** The wallet extension the user connected with; listen on it for account and network changes. */
+  provider: InjectedProvider;
 }
 
-// ───────── Injected wallet ─────────
+// ───────── Injected wallets ─────────
 
-type InjectedProvider = Eip1193Provider & {
+export type InjectedProvider = Eip1193Provider & {
   on?: (event: string, listener: (...args: unknown[]) => void) => void;
   removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
 };
@@ -106,6 +108,52 @@ declare global {
   interface Window {
     ethereum?: InjectedProvider;
   }
+}
+
+/** A wallet extension the user can connect with. */
+export interface WalletOption {
+  id: string;
+  name: string;
+  /** Data URI supplied by the wallet. */
+  icon?: string;
+  provider: InjectedProvider;
+}
+
+// EIP-6963: each installed wallet announces itself, so MetaMask, Rabby, etc. can all be offered
+// instead of whichever one won the race for window.ethereum.
+interface Eip6963Announcement {
+  info: { uuid: string; name: string; icon: string; rdns: string };
+  provider: InjectedProvider;
+}
+
+const NO_WALLETS: WalletOption[] = [];
+let announced: WalletOption[] = NO_WALLETS;
+let legacy: WalletOption[] | null = null;
+const walletListeners = new Set<() => void>();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("eip6963:announceProvider", (event) => {
+    const { info, provider } = (event as CustomEvent<Eip6963Announcement>).detail;
+    const id = info.rdns || info.uuid;
+    if (announced.some((w) => w.id === id)) return;
+    announced = [...announced, { id, name: info.name, icon: info.icon, provider }];
+    walletListeners.forEach((listener) => listener());
+  });
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+}
+
+/** Installed wallets. Falls back to window.ethereum for wallets that don't support EIP-6963. */
+export function getWallets(): WalletOption[] {
+  if (announced.length) return announced;
+  if (!window.ethereum) return NO_WALLETS;
+  legacy ??= [{ id: "injected", name: "Browser wallet", provider: window.ethereum }];
+  return legacy;
+}
+
+/** Subscribe to wallets announcing themselves (they can load after the page). For useSyncExternalStore. */
+export function subscribeWallets(listener: () => void): () => void {
+  walletListeners.add(listener);
+  return () => walletListeners.delete(listener);
 }
 
 // ───────── Networks ─────────
@@ -152,9 +200,8 @@ export function getReadContract(): CertChainContract {
   return asCertChain(new Contract(CONTRACT_ADDRESS, ABI, new BrowserProvider(window.ethereum)));
 }
 
-export async function connectWallet(): Promise<Wallet> {
-  const ethereum = window.ethereum;
-  if (!ethereum) throw new Error("No wallet found. Install MetaMask to continue.");
+export async function connectWallet(option: WalletOption): Promise<Wallet> {
+  const ethereum = option.provider;
   const provider = new BrowserProvider(ethereum);
   await provider.send("eth_requestAccounts", []);
   await ensureChain(ethereum);
@@ -163,6 +210,7 @@ export async function connectWallet(): Promise<Wallet> {
     signer,
     address: await signer.getAddress(),
     contract: asCertChain(new Contract(CONTRACT_ADDRESS, ABI, signer)),
+    provider: ethereum,
   };
 }
 
@@ -173,15 +221,25 @@ async function ensureChain(ethereum: InjectedProvider): Promise<void> {
   try {
     await ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hexId }] });
   } catch (err) {
-    if ((err as { code?: number }).code === 4902 && CHAINS[CHAIN_ID]) {
-      await ethereum.request({
-        method: "wallet_addEthereumChain",
-        params: [{ chainId: hexId, ...CHAINS[CHAIN_ID] }],
-      });
-    } else {
-      throw err;
-    }
+    const params = CHAINS[CHAIN_ID];
+    if (!isUnknownChain(err) || !params) throw err;
+    const { blockExplorerUrls, ...rest } = params;
+    await ethereum.request({
+      method: "wallet_addEthereumChain",
+      // An empty blockExplorerUrls list is rejected by some wallets, so leave it out.
+      params: [{ chainId: hexId, ...rest, ...(blockExplorerUrls.length ? { blockExplorerUrls } : {}) }],
+    });
   }
+}
+
+/** MetaMask reports an unknown chain as code 4902; Rabby and others nest that code or only say so in the message. */
+function isUnknownChain(err: unknown): boolean {
+  const e = err as { code?: number; message?: string; data?: { originalError?: { code?: number } } };
+  return (
+    e?.code === 4902 ||
+    e?.data?.originalError?.code === 4902 ||
+    /unrecognized chain|unknown chain|try adding the chain/i.test(e?.message ?? "")
+  );
 }
 
 // ───────── Errors ─────────

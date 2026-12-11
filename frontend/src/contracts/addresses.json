@@ -1,1 +1,8 @@
-{}
+{
+  "31337": {
+    "CertChain": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    "deployBlock": 1,
+    "network": "localhost",
+    "deployedAt": "2026-12-11T18:40:04.907Z"
+  }
+}
