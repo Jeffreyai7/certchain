@@ -2,6 +2,7 @@
 // and writes the address + ABI into the frontend so it can talk to the contract.
 //
 //   npx hardhat run scripts/deploy.ts --network sepolia
+//   npx hardhat run scripts/deploy.ts --network baseSepolia
 //   npx hardhat run scripts/deploy.ts --network localhost   (with `npx hardhat node` running)
 import fs from "fs";
 import path from "path";
@@ -77,9 +78,9 @@ async function main() {
 
   console.log(`Wrote ABI + address to ${path.relative(process.cwd(), frontendDir)}`);
 
-  if (hre.network.name === "sepolia") {
-    console.log("\nVerify on Etherscan with:");
-    console.log(`  npx hardhat verify --network sepolia ${address} ${deployer.address}`);
+  if (hre.network.name === "sepolia" || hre.network.name === "baseSepolia") {
+    console.log("\nVerify the source code with:");
+    console.log(`  npx hardhat verify --network ${hre.network.name} ${address} ${deployer.address}`);
   }
 }
 

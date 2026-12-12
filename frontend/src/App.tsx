@@ -161,10 +161,10 @@ export default function App() {
 
       <footer className="colophon">
         <p>
-          Certificates are soulbound tokens on Ethereum: they can't be sold, transferred or edited.{" "}
+          Certificates are soulbound tokens onchain: they can't be sold, transferred or edited.{" "}
           {contractLink ? (
             <a href={contractLink} target="_blank" rel="noreferrer">
-              See the contract on Etherscan
+              See the contract on the block explorer
             </a>
           ) : (
             IS_DEPLOYED && <>Contract {shorten(CONTRACT_ADDRESS)}</>

@@ -172,6 +172,12 @@ const CHAINS: Record<number, ChainParams> = {
     nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
     blockExplorerUrls: ["https://sepolia.etherscan.io"],
   },
+  84532: {
+    chainName: "Base Sepolia",
+    rpcUrls: ["https://sepolia.base.org"],
+    nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+    blockExplorerUrls: ["https://sepolia.basescan.org"],
+  },
   31337: {
     chainName: "Hardhat Local",
     rpcUrls: ["http://127.0.0.1:8545"],
