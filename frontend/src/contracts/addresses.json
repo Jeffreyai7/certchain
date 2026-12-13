@@ -4,5 +4,11 @@
     "deployBlock": 1,
     "network": "localhost",
     "deployedAt": "2026-12-11T18:40:04.907Z"
+  },
+  "84532": {
+    "CertChain": "0xf521fD97C3E1985C10e02B7b66d1750B7Dd66845",
+    "deployBlock": 70800226,
+    "network": "baseSepolia",
+    "deployedAt": "2026-12-12T13:25:21.365Z"
   }
 }
