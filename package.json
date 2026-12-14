@@ -1,17 +1,19 @@
 {
   "name": "certreg",
   "version": "1.0.0",
-  "description": "",
+  "description": "Soulbound, verifiable academic certificates on Base",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
     "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
     "deploy:base-sepolia": "hardhat run scripts/deploy.ts --network baseSepolia"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^6.1.2",
